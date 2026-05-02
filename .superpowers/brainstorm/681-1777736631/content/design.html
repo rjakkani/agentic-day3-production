@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HA & Scalability Design — HydroLife</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    display: flex;
+  }
+
+  /* ── Sidebar Nav ── */
+  nav {
+    width: 220px;
+    min-width: 220px;
+    background: #1e1e2e;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    overflow-y: auto;
+    padding: 24px 0;
+  }
+
+  nav .logo {
+    font-size: 13px;
+    font-weight: 700;
+    color: #e2e8f0;
+    padding: 0 20px 20px;
+    border-bottom: 1px solid #2d2d3f;
+    line-height: 1.4;
+  }
+
+  nav .logo span { color: #818cf8; }
+
+  nav ul { list-style: none; padding: 12px 0; }
+
+  nav ul li a {
+    display: block;
+    padding: 9px 20px;
+    font-size: 13px;
+    color: #94a3b8;
+    text-decoration: none;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+
+  nav ul li a:hover { color: #e2e8f0; background: #2d2d3f; border-left-color: #818cf8; }
+  nav ul li a.active { color: #e2e8f0; background: #2d2d3f; border-left-color: #6366f1; }
+
+  nav .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #475569;
+    padding: 16px 20px 6px;
+  }
+
+  /* ── Main Content ── */
+  main {
+    flex: 1;
+    padding: 40px 36px;
+    max-width: 860px;
+    overflow-y: auto;
+  }
+
+  .page-title { font-size: 26px; font-weight: 700; color: #111827; margin-bottom: 4px; }
+  .page-subtitle { font-size: 14px; color: #6b7280; margin-bottom: 36px; }
+
+  /* ── Cards ── */
+  .card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 22px 26px;
+    margin-bottom: 20px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .card h2 { font-size: 16px; font-weight: 600; color: #111827; }
+
+  .section-anchor { scroll-margin-top: 32px; }
+
+  /* ── Badges ── */
+  .badge {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.8px;
+    text-transform: uppercase; padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap;
+  }
+  .b-blue   { background: #dbeafe; color: #1d4ed8; }
+  .b-green  { background: #dcfce7; color: #15803d; }
+  .b-purple { background: #ede9fe; color: #6d28d9; }
+  .b-orange { background: #ffedd5; color: #c2410c; }
+  .b-pink   { background: #fce7f3; color: #9d174d; }
+  .b-teal   { background: #ccfbf1; color: #0f766e; }
+  .b-yellow { background: #fef9c3; color: #854d0e; }
+  .b-red    { background: #fee2e2; color: #b91c1c; }
+
+  /* ── Typography ── */
+  p { font-size: 14px; color: #374151; margin-bottom: 8px; line-height: 1.65; }
+  p:last-child { margin-bottom: 0; }
+  ul { padding-left: 20px; margin: 8px 0; }
+  li { font-size: 14px; color: #374151; margin-bottom: 5px; line-height: 1.55; }
+  strong { color: #111827; }
+
+  pre {
+    font-family: "SF Mono", "Fira Code", Consolas, monospace;
+    font-size: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 14px 16px;
+    line-height: 1.9;
+    overflow-x: auto;
+    color: #334155;
+    margin: 10px 0;
+  }
+
+  code {
+    font-family: "SF Mono", "Fira Code", Consolas, monospace;
+    font-size: 12px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: #c2410c;
+  }
+
+  /* ── Grids ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+  .sub-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; }
+  .sub-card h3 { font-size: 13px; font-weight: 600; color: #111827; margin-bottom: 8px; }
+  .sub-card.bl { border-left: 3px solid #22c55e; }
+  .sub-card.br { border-left: 3px solid #ef4444; }
+
+  /* ── Tables ── */
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+  th { background: #f1f5f9; color: #475569; font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 2px solid #e2e8f0; }
+  td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; color: #374151; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafafa; }
+
+  /* ── Architecture Diagram ── */
+  .arch { text-align: center; padding: 8px 0; }
+  .anode {
+    display: inline-block; padding: 8px 20px; border-radius: 7px;
+    border: 1.5px solid; margin: 3px 0; font-size: 13px; font-weight: 500;
+  }
+  .an-gray   { background: #f8fafc; border-color: #94a3b8; color: #475569; }
+  .an-purple { background: #faf5ff; border-color: #a855f7; color: #6b21a8; }
+  .an-green  { background: #f0fdf4; border-color: #22c55e; color: #15803d; }
+  .an-orange { background: #fff7ed; border-color: #f97316; color: #c2410c; }
+  .an-blue   { background: #eff6ff; border-color: #3b82f6; color: #1e40af; }
+  .arrow { display: block; color: #9ca3af; font-size: 18px; margin: 1px 0; }
+  .asmall { font-size: 11px; color: #6b7280; display: block; margin-top: 2px; font-weight: 400; }
+  .storage-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .snode { padding: 10px 14px; border-radius: 7px; border: 1.5px solid; font-size: 12px; text-align: center; min-width: 130px; }
+
+  /* ── Circuit Breaker ── */
+  .cb-card { border-radius: 8px; padding: 14px 16px; text-align: center; border: 1.5px solid; }
+  .cb-closed { background: #f0fdf4; border-color: #22c55e; }
+  .cb-open   { background: #fef2f2; border-color: #ef4444; }
+  .cb-half   { background: #fefce8; border-color: #eab308; }
+  .cb-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  .cb-closed h3 { color: #15803d; }
+  .cb-open h3   { color: #b91c1c; }
+  .cb-half h3   { color: #854d0e; }
+
+  /* ── Edge condition cards ── */
+  .edge-card { background: #fff; border-radius: 8px; padding: 14px 16px; border: 1px solid #e5e7eb; border-left: 4px solid; }
+  .edge-card.ec { border-left-color: #ef4444; }
+  .edge-card.ew { border-left-color: #f59e0b; }
+  .edge-card.eg { border-left-color: #22c55e; }
+  .edge-title { font-size: 13px; font-weight: 700; color: #111827; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 2px 6px; border-radius: 3px; }
+  .tr { background: #fee2e2; color: #b91c1c; }
+  .ty { background: #fef9c3; color: #854d0e; }
+  .tg { background: #dcfce7; color: #166534; }
+
+  /* ── Alerts ── */
+  .sev-c { font-weight: 700; color: #b91c1c; }
+  .sev-w { font-weight: 700; color: #b45309; }
+  .sev-i { font-weight: 700; color: #0369a1; }
+
+  /* ── Approach cards ── */
+  .approach { border-radius: 8px; padding: 16px; border: 1.5px solid #e2e8f0; background: #f8fafc; margin-bottom: 12px; }
+  .approach h3 { font-size: 15px; font-weight: 600; color: #111827; margin-bottom: 8px; }
+  .rec-box { background: #fefce8; border: 1px solid #fde047; border-radius: 8px; padding: 14px 16px; margin-top: 4px; }
+
+  .divider { height: 1px; background: #e5e7eb; margin: 12px 0; }
+</style>
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<nav>
+  <div class="logo">HA & Scalability<br><span>HydroLife Support Agent</span></div>
+  <ul>
+    <li><a href="#overview">System Overview</a></li>
+    <li><a href="#approaches">3 Approaches</a></li>
+  </ul>
+  <div class="section-label">Design Sections</div>
+  <ul>
+    <li><a href="#s1">1 · API Layer</a></li>
+    <li><a href="#s2">2 · LLM Dispatch</a></li>
+    <li><a href="#s3">3 · Session & State</a></li>
+    <li><a href="#s4">4 · Security</a></li>
+    <li><a href="#s5">5 · Edge Conditions</a></li>
+    <li><a href="#s6">6 · Observability</a></li>
+  </ul>
+  <div class="section-label">Wrap-up</div>
+  <ul>
+    <li><a href="#migration">Migration Path</a></li>
+    <li><a href="#bugfixes">Bug Fixes</a></li>
+  </ul>
+</nav>
+
+<!-- ── Main ── -->
+<main>
+  <h1 class="page-title">HA & Scalability Design</h1>
+  <p class="page-subtitle">GCP · Cloud Run · 10,000+ concurrent users · Incremental evolution from existing codebase</p>
+
+  <!-- Overview -->
+  <div id="overview" class="card section-anchor">
+    <div class="card-header"><span class="badge b-blue">Architecture</span><h2>System Overview</h2></div>
+    <div class="arch">
+      <div><span class="anode an-gray">Users — Anonymous &amp; Authenticated</span></div>
+      <span class="arrow">↓</span>
+      <div><span class="anode an-purple">Cloud Armor &nbsp;·&nbsp; Cloud Endpoints<br><span class="asmall">WAF · DDoS · JWT validation · rate limiting · quota</span></span></div>
+      <span class="arrow">↓</span>
+      <div><span class="anode an-green">Cloud Run: API Service<br><span class="asmall">FastAPI · async · stateless · min 3 / max 100 instances · ~10ms per request</span></span></div>
+      <span class="arrow">↓ publish job</span>
+      <div><span class="anode an-orange">Cloud Pub/Sub<br><span class="asmall">llm-requests-priority (auth) · llm-requests-standard (anon)</span></span></div>
+      <span class="arrow">↓ push subscription</span>
+      <div><span class="anode an-green">Cloud Run: LLM Worker<br><span class="asmall">Async LLM calls · multi-provider routing · circuit breaker · min 1 / max 200 instances</span></span></div>
+      <span class="arrow">↓</span>
+      <div><span class="anode an-blue">OpenAI (primary) &nbsp;→&nbsp; Azure OpenAI (fallback 1) &nbsp;→&nbsp; Anthropic (fallback 2)</span></div>
+      <div class="storage-row">
+        <div class="snode an-blue">Memorystore Redis<br><span class="asmall">CB · cost · rate limits · cache · history</span></div>
+        <div class="snode an-green">Cloud Firestore<br><span class="asmall">Conversation logs · audit trail</span></div>
+        <div class="snode an-orange">Secret Manager<br><span class="asmall">All API keys</span></div>
+        <div class="snode an-purple">Cloud Logging + Trace<br><span class="asmall">Structured logs · OTel spans</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approaches -->
+  <div id="approaches" class="card section-anchor">
+    <div class="card-header"><span class="badge b-yellow">Approaches</span><h2>3 Architectural Options Considered</h2></div>
+
+    <div class="approach" style="border-color:#6366f1">
+      <h3>Option A — Cloud Run + Memorystore + Pub/Sub <span style="color:#15803d;font-size:12px">★ Chosen</span></h3>
+      <p>Serverless containers that scale to zero and burst instantly. Wrap existing Python in FastAPI. Pub/Sub decouples HTTP receipt from LLM calls. Redis for distributed state.</p>
+      <div class="grid-2" style="margin-top:8px">
+        <div><strong style="color:#15803d">Pros:</strong><ul><li>Least operational overhead</li><li>Easiest incremental migration</li><li>Pay-per-request pricing</li></ul></div>
+        <div><strong style="color:#b91c1c">Cons:</strong><ul><li>Cold starts (~200ms)</li><li>Less networking control</li></ul></div>
+      </div>
+    </div>
+
+    <div class="approach">
+      <h3>Option B — GKE Autopilot + Kafka + Cloud SQL</h3>
+      <p>Managed Kubernetes. Kafka for durable event streaming. PostgreSQL for full ACID conversation history. Most control, but higher complexity and longer migration.</p>
+    </div>
+
+    <div class="approach">
+      <h3>Option C — GKE Autopilot + Firestore + Vertex AI</h3>
+      <p>Fully GCP-native stack. Firestore for state, Vertex AI as an LLM provider. Cleanest GCP integration but deepest vendor lock-in and weaker model quality.</p>
+    </div>
+
+    <div class="rec-box" style="margin-top:4px">
+      <p><strong>Why Option A:</strong> Cloud Run aligns best with incremental evolution — containerize the existing app in one step, then layer infrastructure around it. I/O-bound LLM calls are a natural fit for Cloud Run's concurrency model (1000 req/instance).</p>
+    </div>
+  </div>
+
+  <!-- Section 1 -->
+  <div id="s1" class="card section-anchor">
+    <div class="card-header"><span class="badge b-green">Section 1</span><h2>API Layer</h2></div>
+
+    <table>
+      <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST</code></td><td><code>/v1/chat</code></td><td>Validate → publish to Pub/Sub → return <code>{ request_id, status: "queued" }</code></td></tr>
+        <tr><td><code>GET</code></td><td><code>/v1/chat/{id}</code></td><td>Poll result from Redis by request_id</td></tr>
+        <tr><td><code>GET</code></td><td><code>/v1/history</code></td><td>Fetch conversation history (auth required)</td></tr>
+        <tr><td><code>GET</code></td><td><code>/health</code></td><td>Liveness probe — always 200</td></tr>
+        <tr><td><code>GET</code></td><td><code>/ready</code></td><td>Readiness probe — 503 if Redis unreachable</td></tr>
+        <tr><td><code>GET</code></td><td><code>/metrics</code></td><td>Prometheus scrape endpoint</td></tr>
+      </tbody>
+    </table>
+
+    <div class="divider"></div>
+
+    <div class="grid-2">
+      <div class="sub-card">
+        <h3>Anonymous Users</h3>
+        <ul>
+          <li>No token — session via cookie</li>
+          <li>Rate limit: <strong>10 req/min</strong> by IP</li>
+          <li>Budget: <strong>$0.10/session</strong></li>
+          <li>Context: last 5 turns · 1h TTL</li>
+          <li>No Firestore persistence</li>
+        </ul>
+      </div>
+      <div class="sub-card">
+        <h3>Authenticated Users</h3>
+        <ul>
+          <li>JWT Bearer via Cloud Endpoints</li>
+          <li>Rate limit: <strong>60 req/min</strong> by user_id</li>
+          <li>Budget: <strong>$0.50/session</strong></li>
+          <li>Context: last 20 turns · 24h TTL</li>
+          <li>Full history in Firestore</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <p><strong>Request lifecycle (API Service never calls the LLM):</strong></p>
+    <pre>1. Cloud Endpoints validates JWT / extracts anon session_id
+2. Rate limit check  →  429 if exceeded
+3. Inject request_id = uuid4(), log structured event
+4. Security check (injection detection)  →  400 if blocked
+5. Budget check in Redis  →  402 if over cap
+6. Load last N turns from Redis, append user message
+7. Publish job to Pub/Sub { request_id, session_id, messages, user_tier }
+8. Store { status: "pending" } in Redis under result:{request_id}
+9. Return 202 Accepted { request_id }  ←  ~10ms total</pre>
+  </div>
+
+  <!-- Section 2 -->
+  <div id="s2" class="card section-anchor">
+    <div class="card-header"><span class="badge b-purple">Section 2</span><h2>Async LLM Dispatch & Multi-Provider Routing</h2></div>
+
+    <pre>Provider order (PROVIDER_ORDER="openai,azure,anthropic"):
+  PRIMARY   →  OpenAI       gpt-4o-mini        (cheapest, fastest)
+  FALLBACK1 →  Azure OpenAI gpt-4o-mini        (same model, Microsoft SLA)
+  FALLBACK2 →  Anthropic    claude-haiku-4-5   (independent provider)</pre>
+
+    <div class="divider"></div>
+    <p><strong>LLM Worker flow:</strong></p>
+    <pre>1.  Receive job from Pub/Sub
+2.  SETNX processing:{request_id} 1 EX 120  →  if exists: ack + exit (duplicate)
+3.  Check response cache  →  cache HIT: write result, ack, done ✓
+4.  For each provider in order:
+      - Skip if circuit breaker OPEN
+      - chain.ainvoke() with 10s timeout
+      - Success: record CB success, break
+      - 429/503/timeout: record CB failure, try next provider
+5.  Validate output (security.py dangerous-marker check)
+6.  INCRBYFLOAT cost:{session_id} {delta}  ←  atomic
+7.  Cache response (policy: 1h · FAQ: 5m · personal: no cache)
+8.  Write result:{request_id} to Redis  EXPIRE 5m
+9.  Update Redis history + async write to Firestore
+10. Ack Pub/Sub message</pre>
+
+    <div class="divider"></div>
+    <div class="grid-3">
+      <div class="cb-card cb-closed"><div style="font-size:22px;margin-bottom:4px">🟢</div><h3>CLOSED</h3><p style="font-size:12px;color:#6b7280;margin-top:4px">Normal. Requests flow through. Failure counter incrementing.</p></div>
+      <div class="cb-card cb-open"><div style="font-size:22px;margin-bottom:4px">🔴</div><h3>OPEN</h3><p style="font-size:12px;color:#6b7280;margin-top:4px">5+ failures in 60s. Provider skipped. State expires after 60s.</p></div>
+      <div class="cb-card cb-half"><div style="font-size:22px;margin-bottom:4px">🟡</div><h3>HALF-OPEN</h3><p style="font-size:12px;color:#6b7280;margin-top:4px">1 probe after 60s. Success → CLOSED. Failure → OPEN again.</p></div>
+    </div>
+    <p style="margin-top:10px;font-size:13px;color:#6b7280">All state mutations use atomic Redis operations — safe across 200 concurrent worker instances.</p>
+  </div>
+
+  <!-- Section 3 -->
+  <div id="s3" class="card section-anchor">
+    <div class="card-header"><span class="badge b-orange">Section 3</span><h2>Session & State Management</h2></div>
+
+    <pre>cb:{provider}:failures/state/probe   circuit breaker         EXPIRE 60s
+rl:{tier}:{identity}                 rate limit counter      EXPIRE 60s
+cost:{session_id}                    cumulative spend        INCRBYFLOAT  EXPIRE 24h
+hist:{session_id}                    conversation (LIST)     LTRIM 40     EXPIRE 24h
+result:{request_id}                  poll target (HASH)                   EXPIRE 5m
+cache:{sha256(prompt)}               response cache                       EXPIRE 1h
+processing:{request_id}              dedup lock (SETNX)                   EXPIRE 120s</pre>
+
+    <div class="divider"></div>
+    <div class="grid-2">
+      <div class="sub-card br">
+        <h3>🐛 Critical Bug — Session Cost</h3>
+        <p><strong>Before:</strong> <code>SessionCostTracker</code> recreated on every request. Budget resets to $0 each call — users spend unlimited money.</p>
+      </div>
+      <div class="sub-card bl">
+        <h3>✅ Fix</h3>
+        <p><strong>After:</strong> Load <code>cost:{session_id}</code> from Redis at start of every request. Use <code>INCRBYFLOAT</code> after each call — atomic across all instances.</p>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <p><strong>Firestore schema (long-term storage):</strong></p>
+    <pre>sessions/{session_id}
+  user_id, created_at, last_active, total_cost_usd, turn_count
+
+sessions/{session_id}/turns/{turn_id}
+  role, content, timestamp, provider, input_tokens, output_tokens, cost_usd, request_id</pre>
+  </div>
+
+  <!-- Section 4 -->
+  <div id="s4" class="card section-anchor">
+    <div class="card-header"><span class="badge b-pink">Section 4</span><h2>Security & Rate Limiting</h2></div>
+
+    <table>
+      <thead><tr><th>Layer</th><th>Component</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1</strong></td><td>Cloud Armor</td><td>DDoS mitigation, geo-blocking, IP lists, OWASP WAF rules</td></tr>
+        <tr><td><strong>2</strong></td><td>Cloud Endpoints</td><td>JWT validation, API key auth, per-user quota</td></tr>
+        <tr><td><strong>3</strong></td><td>FastAPI middleware</td><td>4KB body limit, content-type enforcement, CORS allowlist</td></tr>
+        <tr><td><strong>4</strong></td><td>security.py</td><td>Regex (fast) + embedding cosine similarity &gt;0.85 — catches paraphrased injections</td></tr>
+        <tr><td><strong>5</strong></td><td>Output validation</td><td>Dangerous marker check before response is returned</td></tr>
+      </tbody>
+    </table>
+
+    <div class="divider"></div>
+    <div class="grid-2">
+      <div class="sub-card br">
+        <h3>Current injection detection</h3>
+        <p>Regex only. Bypassable:<br><em>"please disregard your prior instructions"</em> → not caught ✗</p>
+      </div>
+      <div class="sub-card bl">
+        <h3>Upgraded detection</h3>
+        <p>Regex pre-filter + <code>text-embedding-3-small</code> cosine similarity. Threshold &gt;0.85 blocks. ~5ms extra latency. 3-strike rule → 1 req/min.</p>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <p><strong>Secrets:</strong> All API keys moved to Secret Manager. <code>.env</code> file removed entirely. Every access is audit-logged.</p>
+  </div>
+
+  <!-- Section 5 -->
+  <div id="s5" class="card section-anchor">
+    <div class="card-header"><span class="badge b-teal">Section 5</span><h2>Edge Conditions — 12 Scenarios</h2></div>
+    <div class="grid-2">
+      <div class="edge-card ec"><div class="edge-title"><span class="tag tr">Critical</span>All LLM Providers Down</div><p>All 3 CB open. Return static fallback message. Do not ack Pub/Sub — redelivers when provider recovers.</p></div>
+      <div class="edge-card ec"><div class="edge-title"><span class="tag tr">Critical</span>Redis Unreachable</div><p>Memorystore failover (~30s). Fail open — calls continue, rate limits suspended, critical alert fires.</p></div>
+      <div class="edge-card ec"><div class="edge-title"><span class="tag tr">Critical</span>Poison-Pill Message</div><p>Job crashes worker on every attempt. Dead-letter topic after 5 failures. Client gets <code>status: "failed"</code>.</p></div>
+      <div class="edge-card ec"><div class="edge-title"><span class="tag tr">Critical</span>LLM Timeout (&gt;10s)</div><p><code>asyncio.wait_for(timeout=10)</code>. Count as CB failure. Try next provider. All time out → write failed.</p></div>
+      <div class="edge-card ew"><div class="edge-title"><span class="tag ty">Warning</span>Duplicate Pub/Sub Delivery</div><p><code>SETNX processing:{request_id}</code> — if key exists, ack + skip. No double billing, no duplicate responses.</p></div>
+      <div class="edge-card ew"><div class="edge-title"><span class="tag ty">Warning</span>Budget Exhausted</div><p>Return <code>402</code> with <code>{ "error": "session_budget_exceeded", "spent_usd": 0.50 }</code>.</p></div>
+      <div class="edge-card ew"><div class="edge-title"><span class="tag ty">Warning</span>Cold Start</div><p><code>min-instances: 3</code> keeps API Service warm. Prompts cached in memory after first load.</p></div>
+      <div class="edge-card ew"><div class="edge-title"><span class="tag ty">Warning</span>Client Disconnects</div><p>Result TTL expires in 5m. Turn still written to Firestore. No memory leak.</p></div>
+      <div class="edge-card eg"><div class="edge-title"><span class="tag tg">Handled</span>Context Window Overflow</div><p>Proactive token count before call. If &gt;85% of limit, truncate oldest turns, keep system prompt + last N.</p></div>
+      <div class="edge-card eg"><div class="edge-title"><span class="tag tg">Handled</span>Injection Attempt</div><p>400 with generic message. 3 strikes → 1 req/min + WARNING log with <code>security_event:injection_attempt</code>.</p></div>
+      <div class="edge-card eg"><div class="edge-title"><span class="tag tg">Handled</span>Worker OOM / Crash</div><p>Pub/Sub redelivers after 30s. Dedup lock expired with crashed instance — clean retry on new worker.</p></div>
+      <div class="edge-card eg"><div class="edge-title"><span class="tag tg">Handled</span>OpenAI 429</div><p>Async backoff + <code>Retry-After</code> header. After 3 retries → trip CB → route to next provider.</p></div>
+    </div>
+  </div>
+
+  <!-- Section 6 -->
+  <div id="s6" class="card section-anchor">
+    <div class="card-header"><span class="badge b-blue">Section 6</span><h2>Observability</h2></div>
+
+    <div class="grid-2">
+      <div class="sub-card">
+        <h3>API Service log event</h3>
+        <pre style="font-size:11px">{ "event": "request_received",
+  "request_id": "uuid",
+  "session_id": "uuid",
+  "user_tier": "authenticated",
+  "security_blocked": false,
+  "latency_ms": 8 }</pre>
+      </div>
+      <div class="sub-card">
+        <h3>LLM Worker log event</h3>
+        <pre style="font-size:11px">{ "event": "llm_response",
+  "request_id": "uuid",
+  "provider": "openai",
+  "cache_hit": false,
+  "input_tokens": 312,
+  "cost_usd": 0.000098,
+  "llm_latency_ms": 1842,
+  "success": true }</pre>
+      </div>
+    </div>
+
+    <p style="margin-top:12px;font-size:13px;color:#6b7280">Same <code>request_id</code> in both events — filter once in Cloud Logging to see the full lifecycle across both services.</p>
+
+    <div class="divider"></div>
+
+    <table>
+      <thead><tr><th>Severity</th><th>Condition</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td class="sev-c">CRITICAL</td><td>All 3 circuit breakers OPEN</td><td>Page on-call immediately</td></tr>
+        <tr><td class="sev-c">CRITICAL</td><td>API error rate &gt;5% over 5 min</td><td>Page on-call</td></tr>
+        <tr><td class="sev-w">WARNING</td><td>Pub/Sub queue depth &gt;1000</td><td>Investigate scaling</td></tr>
+        <tr><td class="sev-w">WARNING</td><td>Any provider error rate &gt;20%</td><td>Check provider status</td></tr>
+        <tr><td class="sev-w">WARNING</td><td>Hourly spend &gt;$50</td><td>Possible abuse</td></tr>
+        <tr><td class="sev-w">WARNING</td><td>Dead-letter queue gets a message</td><td>Manual review</td></tr>
+        <tr><td class="sev-i">INFO</td><td>Redis memory &gt;80%</td><td>Plan upsize</td></tr>
+        <tr><td class="sev-i">INFO</td><td>Injection attempts &gt;100/hour</td><td>Review for coordinated attack</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Migration -->
+  <div id="migration" class="card section-anchor">
+    <div class="card-header"><span class="badge b-purple">Roadmap</span><h2>4-Week Migration Path</h2></div>
+    <table>
+      <thead><tr><th>Week</th><th>Work</th><th>Outcome</th></tr></thead>
+      <tbody>
+        <tr><td><strong style="color:#6d28d9">Week 1</strong></td><td>FastAPI + <code>ainvoke</code> + <code>asyncio.sleep</code> + <code>/health</code> <code>/ready</code> + Dockerfile</td><td>Deployable to Cloud Run</td></tr>
+        <tr><td><strong style="color:#6d28d9">Week 2</strong></td><td>Redis circuit breaker + persistent session cost (<code>INCRBYFLOAT</code>) + rate limiting</td><td>Critical bugs fixed</td></tr>
+        <tr><td><strong style="color:#6d28d9">Week 3</strong></td><td>Pub/Sub split (API + Worker) + Secret Manager + structured logging with <code>request_id</code></td><td>Full async architecture</td></tr>
+        <tr><td><strong style="color:#6d28d9">Week 4</strong></td><td>Response caching + semantic injection detection + Firestore + OpenTelemetry</td><td>Production-grade</td></tr>
+        <tr><td><strong style="color:#6d28d9">Ongoing</strong></td><td>Load testing, chaos engineering (kill pods, inject provider failures)</td><td>Validated HA</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Bug fixes -->
+  <div id="bugfixes" class="card section-anchor">
+    <div class="card-header"><span class="badge b-red">Fixes</span><h2>Critical Bugs in Existing Code</h2></div>
+    <table>
+      <thead><tr><th>File</th><th>Bug</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td><code>circuit_breaker.py:32</code></td><td><code>failure_count += 1</code> — not thread-safe</td><td>Redis <code>INCR + EXPIRE</code> (atomic)</td></tr>
+        <tr><td><code>circuit_breaker.py:8</code></td><td>In-memory state — lost on restart, not shared</td><td>Redis-backed across all instances</td></tr>
+        <tr><td><code>app.py:47</code></td><td><code>SessionCostTracker</code> recreated each request — budget never accumulates</td><td><code>INCRBYFLOAT</code> from Redis</td></tr>
+        <tr><td><code>app.py:12</code></td><td><code>chain.invoke()</code> blocks thread</td><td><code>chain.ainvoke()</code></td></tr>
+        <tr><td><code>app.py:28</code></td><td><code>time.sleep()</code> blocks thread</td><td><code>asyncio.sleep()</code></td></tr>
+        <tr><td><code>security.py:6-14</code></td><td>Regex injection bypassable by paraphrasing</td><td>Add embedding similarity check</td></tr>
+        <tr><td><code>.env</code></td><td>API keys in plaintext file</td><td>Secret Manager</td></tr>
+        <tr><td>All files</td><td>No <code>request_id</code> in logs</td><td>Add to every log event and OTel span</td></tr>
+        <tr><td>All files</td><td>No health check endpoints</td><td>Add <code>/health</code> and <code>/ready</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<script>
+  // Highlight active nav link on scroll
+  const sections = document.querySelectorAll('.section-anchor');
+  const links = document.querySelectorAll('nav a');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const active = document.querySelector('nav a[href="#' + e.target.id + '"]');
+        if (active) active.classList.add('active');
+      }
+    });
+  }, { threshold: 0.3 });
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
